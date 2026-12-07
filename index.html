@@ -1077,7 +1077,22 @@
     color: var(--ink-38); letter-spacing: 0.5px;
     border-top: 1px solid var(--ink-18);
   }
+
+/* ── ESTOQUE / ADMIN ── */
+.admin-link{display:block;margin:18px auto 28px;padding:9px 16px;border:1px solid rgba(255,255,255,.22);border-radius:30px;background:rgba(255,255,255,.07);color:#fff;font:700 12px 'Nunito Sans',Arial;cursor:pointer}
+.admin-overlay{display:none;position:fixed;inset:0;z-index:9999;background:rgba(12,5,20,.82);backdrop-filter:blur(8px);padding:18px;overflow:auto;align-items:center;justify-content:center}
+.admin-overlay.visivel{display:flex}
+.admin-box{width:min(100%,760px);max-height:94vh;overflow:auto;background:#fff;color:#24152b;border-radius:20px;padding:22px;box-shadow:0 20px 70px #0008}
+.admin-top{display:flex;justify-content:space-between;align-items:center;gap:12px;margin-bottom:16px}
+.admin-top h2{font-size:22px;color:#5c1050}.admin-close{border:0;background:#f2eaf3;border-radius:50%;width:36px;height:36px;font-size:22px;cursor:pointer}
+.admin-field{display:grid;gap:6px;margin:12px 0}.admin-field label{font-size:12px;font-weight:800;color:#5c1050}.admin-field input,.admin-field select{width:100%;padding:12px;border:1px solid #ddd;border-radius:10px;font:inherit;color:#222;background:#fff}
+.admin-primary,.admin-secondary,.admin-danger{border:0;border-radius:10px;padding:11px 15px;font-weight:800;cursor:pointer}.admin-primary{background:#751878;color:#fff}.admin-secondary{background:#f1e6f2;color:#5c1050}.admin-danger{background:#fff0f0;color:#a11}
+.admin-actions{display:flex;gap:8px;flex-wrap:wrap;margin:12px 0}.admin-status{font-size:13px;margin:10px 0;color:#5c1050;min-height:18px}.stock-list{display:grid;gap:10px;margin-top:14px}.stock-row{display:grid;grid-template-columns:1fr auto;gap:12px;align-items:center;padding:13px;border:1px solid #eee;border-radius:12px}.stock-name{font-weight:900}.stock-meta{font-size:12px;color:#777;margin-top:3px}.stock-count{font-size:20px;font-weight:900;color:#5c1050;text-align:right}.stock-controls{display:flex;gap:6px;justify-content:flex-end;margin-top:6px}.stock-controls button{padding:6px 10px;border:0;border-radius:8px;background:#f1e6f2;color:#5c1050;font-weight:800;cursor:pointer}.stock-out{color:#b42318}.stock-in{color:#17803d}.stock-history{margin-top:22px;border-top:1px solid #eee;padding-top:14px}.stock-history h3{font-size:16px;color:#5c1050;margin-bottom:8px}.history-item{font-size:12px;padding:8px 0;border-bottom:1px solid #eee;color:#555}.admin-note{font-size:11px;color:#777;line-height:1.5;margin-top:10px}
+.card.esgotado{opacity:.72}.esgotado-tag{display:inline-block;background:#fff0f0;color:#a11;border-radius:20px;padding:4px 9px;font-size:10px;font-weight:900;margin:6px 0}.card .controls button:disabled,.card .detalhe-btn:disabled{opacity:.35;cursor:not-allowed}
+@media(max-width:520px){.admin-box{padding:16px}.stock-row{grid-template-columns:1fr}.stock-count{text-align:left}.stock-controls{justify-content:flex-start}}
+
 </style>
+<script src="https://cdn.jsdelivr.net/npm/@supabase/supabase-js@2"></script>
 </head>
 <body>
 <canvas id="particles-canvas"></canvas>
@@ -1315,6 +1330,32 @@
   </div>
 </div>
 
+
+<button class="admin-link" type="button" onclick="abrirAdmin()">⚙️ Área administrativa</button>
+<div class="admin-overlay" id="admin-overlay" aria-hidden="true" onclick="if(event.target===this)fecharAdmin()">
+ <section class="admin-box" role="dialog" aria-modal="true" aria-labelledby="admin-title">
+  <div class="admin-top"><h2 id="admin-title">Estoque · Açaí do Boca</h2><button class="admin-close" onclick="fecharAdmin()" aria-label="Fechar">×</button></div>
+  <div id="admin-login">
+   <p style="font-size:13px;color:#666">Entre com seu e-mail e senha de administrador.</p>
+   <div class="admin-field"><label for="admin-email">E-mail</label><input id="admin-email" type="email" autocomplete="username" placeholder="seuemail@exemplo.com"></div>
+   <div class="admin-field"><label for="admin-password">Senha</label><input id="admin-password" type="password" autocomplete="current-password" placeholder="Sua senha"></div>
+   <button class="admin-primary" style="width:100%" onclick="entrarAdmin()">Entrar</button>
+  </div>
+  <div id="admin-dashboard" hidden>
+   <div class="admin-actions"><button class="admin-secondary" onclick="carregarEstoque()">↻ Atualizar</button><button class="admin-secondary" onclick="sairAdmin()">Sair da conta</button></div>
+   <p class="admin-note">Altere o estoque de cada sabor. A opção “Indisponível” impede novos pedidos daquele sabor.</p>
+   <div id="stock-list" class="stock-list"></div>
+   <div class="admin-field"><label for="stock-product">Sabor</label><select id="stock-product"></select></div>
+   <div class="admin-field"><label for="stock-amount">Quantidade</label><input id="stock-amount" type="number" min="1" step="1" value="1"></div>
+   <div class="admin-field"><label for="stock-reason">Observação (opcional)</label><input id="stock-reason" type="text" maxlength="120" placeholder="Ex.: reposição de produção"></div>
+   <div class="admin-actions"><button class="admin-primary" onclick="movimentarEstoque('entrada')">＋ Entrada</button><button class="admin-danger" onclick="movimentarEstoque('saida')">− Saída manual</button></div>
+   <div class="stock-history"><h3>Últimas movimentações</h3><div id="stock-history-list">Carregando…</div></div>
+  </div>
+  <p class="admin-status" id="admin-status" role="status"></p>
+  <p class="admin-note">O painel exige configuração do Supabase e criação do usuário administrador. Os dados são compartilhados entre dispositivos.</p>
+ </section>
+</div>
+
 <footer>© 2026 Açaí do Boca · Camaçari, BA · Feito com 💜 e muito açaí</footer>
 
 <script>
@@ -1336,20 +1377,6 @@ const produtos = [
     badge: "💜 Queridinho"
   },
   {
-    name: "Fitness",
-    preco: 15,
-    img: "tradicional.png",
-    desc: "Açaí Premium Zero, cremoso e irresistível. Porque cuidar da alimentação também pode ser delicioso.",
-    acompanha: ["Leite condensado", "Açaí cremoso", "Leite em pó", "Mais uma camada de açaí"]
-  },
-  {
-    name: "Ovomaltine",
-    preco: 15,
-    img: "ovomaltine.png",
-    desc: "Creme de Ovomaltine + Açaí premium. Crocante, cremoso e simplesmente impossível de resistir.",
-    acompanha: ["Creme especial", "Açaí cremoso", "Ovomaltine", "Finalização cremosa"]
-  },
-  {
     name: "Maracujá",
     preco: 14,
     img: "maracujá.png",
@@ -1365,16 +1392,127 @@ const produtos = [
   },
 ];
 
+
+// CONFIGURAÇÃO: preencha com os dados do seu projeto Supabase (veja o arquivo INSTRUCOES_ESTOQUE.txt).
+const SUPABASE_URL = 'COLE_AQUI_A_URL_DO_PROJETO';
+const SUPABASE_ANON_KEY = 'COLE_AQUI_A_CHAVE_ANON_PUBLICA';
+const estoqueAtivo = !!(window.supabase && SUPABASE_URL.startsWith('https://') && SUPABASE_ANON_KEY.length > 30 && !SUPABASE_URL.includes('COLE_AQUI'));
+const db = estoqueAtivo ? window.supabase.createClient(SUPABASE_URL, SUPABASE_ANON_KEY) : null;
+let estoque = {};
+let canalEstoque = null;
+const idsProduto = {
+  'Nutella c/ Ninho': 'nutella_ninho',
+  'Ninho': 'ninho',
+  'Maracujá': 'maracuja',
+  'Paçoca': 'pacoca'
+};
+
+function avisarAdmin(msg) {
+  const el = document.getElementById('admin-status');
+  if (el) el.textContent = msg || '';
+}
+function abrirAdmin() {
+  document.getElementById('admin-overlay').classList.add('visivel');
+  document.getElementById('admin-overlay').setAttribute('aria-hidden','false');
+  if (!estoqueAtivo) avisarAdmin('Configure a URL e a chave pública do Supabase no início do script para ativar o painel.');
+  else verificarSessaoAdmin();
+}
+function fecharAdmin() {
+  document.getElementById('admin-overlay').classList.remove('visivel');
+  document.getElementById('admin-overlay').setAttribute('aria-hidden','true');
+}
+async function verificarSessaoAdmin() {
+  if (!db) return;
+  const {data:{session}} = await db.auth.getSession();
+  mostrarAreaAdmin(!!session);
+  if (session) { await carregarEstoque(); iniciarSincroniaEstoque(); }
+}
+function mostrarAreaAdmin(logado) {
+  document.getElementById('admin-login').hidden = logado;
+  document.getElementById('admin-dashboard').hidden = !logado;
+}
+async function entrarAdmin() {
+  if (!db) return avisarAdmin('Supabase ainda não configurado.');
+  const email = document.getElementById('admin-email').value.trim();
+  const password = document.getElementById('admin-password').value;
+  avisarAdmin('Entrando…');
+  const {error} = await db.auth.signInWithPassword({email,password});
+  if (error) return avisarAdmin('Não foi possível entrar: ' + error.message);
+  avisarAdmin('Login realizado.');
+  mostrarAreaAdmin(true);
+  await carregarEstoque(); iniciarSincroniaEstoque();
+}
+async function sairAdmin() {
+  if (canalEstoque) { await db.removeChannel(canalEstoque); canalEstoque = null; }
+  await db.auth.signOut(); mostrarAreaAdmin(false); avisarAdmin('Você saiu do painel.');
+}
+async function carregarEstoque() {
+  if (!db) return;
+  const {data,error} = await db.from('estoque_produtos').select('*').order('nome');
+  if (error) return avisarAdmin('Erro ao carregar estoque: ' + error.message);
+  estoque = Object.fromEntries((data||[]).map(x => [x.id, x]));
+  renderProdutos(); atualizar(); renderPainelEstoque();
+}
+function renderPainelEstoque() {
+  const list = document.getElementById('stock-list');
+  const select = document.getElementById('stock-product');
+  if (!list || !select) return;
+  const rows = produtos.map(p => {
+    const id = idsProduto[p.name], e = estoque[id];
+    if (!e) return `<div class="stock-row"><div><div class="stock-name">${p.name}</div><div class="stock-meta">Aguardando configuração do estoque</div></div></div>`;
+    return `<div class="stock-row"><div><div class="stock-name">${p.name}</div><div class="stock-meta">${e.ativo ? 'Disponível' : 'Indisponível'} · ${Number(e.quantidade) <= Number(e.estoque_minimo) ? 'Estoque baixo' : 'Estoque normal'}</div></div><div><div class="stock-count ${e.quantidade<=e.estoque_minimo?'stock-out':'stock-in'}">${e.quantidade} un.</div><div class="stock-controls"><button onclick="definirDisponibilidade('${id}',${!e.ativo})">${e.ativo?'Marcar indisponível':'Disponibilizar'}</button></div></div></div>`;
+  }).join('');
+  list.innerHTML = rows;
+  select.innerHTML = produtos.map(p => `<option value="${idsProduto[p.name]}">${p.name}</option>`).join('');
+  carregarHistorico();
+}
+async function carregarHistorico() {
+  const el = document.getElementById('stock-history-list'); if (!el || !db) return;
+  const {data,error} = await db.from('movimentacoes_estoque').select('produto_nome,tipo,quantidade,observacao,created_at').order('created_at',{ascending:false}).limit(15);
+  if (error) { el.textContent = 'Não foi possível carregar o histórico.'; return; }
+  el.innerHTML = (data||[]).map(m => `<div class="history-item"><strong>${m.tipo==='entrada'?'+':m.tipo==='saida'?'−':'−'} ${m.quantidade} · ${m.produto_nome}</strong> — ${new Date(m.created_at).toLocaleString('pt-BR')}<br>${m.observacao||m.tipo}</div>`).join('') || 'Nenhuma movimentação registrada.';
+}
+async function movimentarEstoque(tipo) {
+  const produto_id = document.getElementById('stock-product').value;
+  const quantidade = Number(document.getElementById('stock-amount').value);
+  const observacao = document.getElementById('stock-reason').value.trim();
+  if (!Number.isInteger(quantidade) || quantidade < 1) return avisarAdmin('Informe uma quantidade inteira maior que zero.');
+  avisarAdmin('Salvando movimentação…');
+  const {error} = await db.rpc('ajustar_estoque', {p_produto_id:produto_id,p_tipo:tipo,p_quantidade:quantidade,p_observacao:observacao||null});
+  if (error) return avisarAdmin('Não foi possível alterar: ' + error.message);
+  document.getElementById('stock-reason').value='';
+  avisarAdmin('Estoque atualizado com sucesso.'); await carregarEstoque();
+}
+async function definirDisponibilidade(id, ativo) {
+  const {error} = await db.rpc('definir_disponibilidade',{p_produto_id:id,p_ativo:ativo});
+  if (error) return avisarAdmin('Erro ao alterar disponibilidade: ' + error.message);
+  await carregarEstoque();
+}
+function iniciarSincroniaEstoque() {
+  if (!db || canalEstoque) return;
+  canalEstoque = db.channel('estoque-publico')
+    .on('postgres_changes',{event:'*',schema:'public',table:'estoque_produtos'},async()=>{ await carregarEstoquePublico(); const {data:{session}} = await db.auth.getSession(); if(session) renderPainelEstoque(); })
+    .subscribe();
+}
+async function carregarEstoquePublico() {
+  if (!db) return;
+  const {data,error} = await db.from('estoque_produtos').select('id,quantidade,ativo,nome');
+  if (!error) { estoque = Object.fromEntries((data||[]).map(x=>[x.id,x])); renderProdutos(); atualizar(); }
+}
+async function registrarBaixaAutomatica() {
+  if (!db) throw new Error('O estoque online ainda não foi configurado.');
+  const itens = Object.entries(carrinho).map(([nome,quantidade])=>({produto:idsProduto[nome],quantidade}));
+  const {data,error} = await db.rpc('registrar_pedido_estoque',{p_itens:itens});
+  if (error) throw error;
+  if (data && data.ok === false) throw new Error(data.mensagem || 'Estoque insuficiente.');
+  await carregarEstoquePublico();
+}
+
 const pontosRetirada = [
   {
     nome: "Encantos Bolo",
     endereco: "Rua das Flores, Gleba E — Camaçari, BA · CEP 42808-161",
     img: "retirada.png"
-  },
-  {
-    nome: "Empório",
-    endereco: "R. Ramo Um do Canal, 321-277 - Gleba A, embaixo da academia MMfitness — Camaçari, BA",
-    img: "retirada2.png"
   }
 ];
 
@@ -1512,19 +1650,23 @@ function mudarAba(aba) {
 function renderProdutos() {
   let html = "";
   produtos.forEach((p, i) => {
+    const e = estoque[idsProduto[p.name]];
+    const disponivel = !e || (e.ativo && Number(e.quantidade) > 0);
+    const qtdDisponivel = e ? Number(e.quantidade) : null;
     html += `
-    <div class="card">
+    <div class="card ${disponivel ? '' : 'esgotado'}">
       <div class="card-img">
         ${p.badge ? `<span class="card-badge">${p.badge}</span>` : ''}
         <img src="${p.img}" alt="${p.name}" loading="lazy" decoding="async">
       </div>
       <p class="card-name">${p.name}</p>
       <p class="card-price">R$ ${p.preco.toFixed(2).replace('.', ',')}</p>
-      <button class="detalhe-btn" type="button" onclick="abrirDetalhe(${i})">Ver detalhe</button>
+      ${!disponivel ? '<span class="esgotado-tag">ESGOTADO</span>' : (e ? `<span class="stock-meta">${qtdDisponivel} disponíveis</span>` : '')}
+      <button class="detalhe-btn" type="button" onclick="abrirDetalhe(${i})" ${!disponivel?'disabled':''}>Ver detalhe</button>
       <div class="controls">
         <button class="btn" onclick="diminuir(${i})">−</button>
         <span class="qtd" id="qtd${i}">0</span>
-        <button class="btn" onclick="aumentar(${i})">+</button>
+        <button class="btn" onclick="aumentar(${i})" ${!disponivel?'disabled':''}>+</button>
       </div>
     </div>`;
   });
@@ -1532,6 +1674,8 @@ function renderProdutos() {
 }
 
 function abrirDetalhe(i) {
+  const e = estoque[idsProduto[produtos[i].name]];
+  if (e && (!e.ativo || Number(e.quantidade) < 1)) return alert('Este sabor está indisponível no momento.');
   produtoModalIndex = i;
   qtdModal = 1;
 
@@ -1571,6 +1715,8 @@ function adicionarModalCarrinho() {
   if (produtoModalIndex === null) return;
 
   const nome = produtos[produtoModalIndex].name;
+  const e = estoque[idsProduto[nome]];
+  if (e && (!e.ativo || (carrinho[nome]||0) + qtdModal > Number(e.quantidade))) return alert('Quantidade maior que o estoque disponível.');
   carrinho[nome] = (carrinho[nome] || 0) + qtdModal;
 
   fecharDetalhe();
@@ -1597,6 +1743,8 @@ function animar(id) {
 
 function aumentar(i) {
   const nome = produtos[i].name;
+  const e = estoque[idsProduto[nome]];
+  if (e && (!e.ativo || (carrinho[nome]||0) >= Number(e.quantidade))) return alert('Quantidade maior que o estoque disponível.');
   carrinho[nome] = (carrinho[nome] || 0) + 1;
   animar("qtd" + i);
   atualizar();
@@ -1717,7 +1865,7 @@ document.getElementById("bairro").addEventListener("change", toggleOutroBairro);
 document.getElementById("bairro-outro").addEventListener("input", atualizar);
 
 /* ── ENVIAR ── */
-function enviar() {
+async function enviar() {
   if (!lojaAberta()) {
     alert("⚠️ Estamos fechados no momento.\n" + proximoHorarioLoja() + ".\n\nHorários:\nTerça a Sábado: 12h às 19h\nDomingo: 10h às 17h\nSegunda: Fechado");
     return;
@@ -1792,10 +1940,26 @@ function enviar() {
     `━━━━━━━━━━━━━━━━━━\n` +
     `💰 *Total: R$ ${total}*`;
 
-  window.open(`https://wa.me/557193061192?text=${encodeURIComponent(msg)}`);
+  const botaoPedido = document.getElementById('btn-whatsapp');
+  if (botaoPedido.disabled) return;
+  botaoPedido.disabled = true;
+  try {
+    const janela = window.open('about:blank', '_blank');
+    await registrarBaixaAutomatica();
+    if (janela) janela.location.href = `https://wa.me/557193061192?text=${encodeURIComponent(msg)}`;
+    else window.location.href = `https://wa.me/557193061192?text=${encodeURIComponent(msg)}`;
+    carrinho = {};
+    atualizar();
+  } catch (err) {
+    alert('Não foi possível enviar o pedido: ' + (err.message || 'erro ao atualizar estoque') + '\nSeu pedido não foi encaminhado.');
+  } finally {
+    botaoPedido.disabled = false;
+  }
 }
 
 renderProdutos();
+carregarEstoquePublico();
+iniciarSincroniaEstoque();
 renderPontosRetirada();
 atualizar();
 atualizarBannerHorario();
